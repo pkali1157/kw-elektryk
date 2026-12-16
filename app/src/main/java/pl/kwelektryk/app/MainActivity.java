@@ -21,8 +21,6 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKey;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.util.concurrent.Executor;
 
 public class MainActivity extends FragmentActivity {
@@ -56,10 +54,6 @@ public class MainActivity extends FragmentActivity {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                 return true;
             }
-            @Override public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                if (url.startsWith(APP_URL)) injectNativeBiometricBridge();
-            }
             @Override public void onReceivedError(WebView view, int code, String description, String failingUrl) {
                 Toast.makeText(MainActivity.this, "Brak połączenia. Sprawdź internet i spróbuj ponownie.", Toast.LENGTH_LONG).show();
             }
@@ -74,17 +68,6 @@ public class MainActivity extends FragmentActivity {
             }
         });
         if (state == null) webView.loadUrl(APP_URL); else webView.restoreState(state);
-    }
-
-    private void injectNativeBiometricBridge() {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(getAssets().open("native-biometric.js")))) {
-            StringBuilder script = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) script.append(line).append('\n');
-            webView.evaluateJavascript(script.toString(), null);
-        } catch (Exception error) {
-            Toast.makeText(this, "Nie udało się uruchomić logowania biometrycznego.", Toast.LENGTH_LONG).show();
-        }
     }
 
     private android.content.SharedPreferences securePreferences() throws Exception {
