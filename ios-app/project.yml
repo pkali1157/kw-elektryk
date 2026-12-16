@@ -1,0 +1,20 @@
+name: KWElektryk
+options:
+  bundleIdPrefix: pl.kwelektryk
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  KWElektryk:
+    type: application
+    platform: iOS
+    sources:
+      - KWElektryk
+    info:
+      path: KWElektryk/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pl.kwelektryk.app
+        PRODUCT_NAME: KW Elektryk
+        SWIFT_VERSION: 5.0
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic

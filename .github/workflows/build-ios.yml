@@ -1,0 +1,16 @@
+name: Verify KW Elektryk iOS
+on:
+  push:
+    branches: [main]
+    paths: ['ios-app/**', '.github/workflows/build-ios.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: ios-app
+      - run: xcodebuild -project KWElektryk.xcodeproj -scheme KWElektryk -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+        working-directory: ios-app
