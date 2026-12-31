@@ -15,6 +15,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - name: Configure Firebase
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+        run: |
+          test -n "$FIREBASE_ANDROID_CONFIG" || { echo "Missing FIREBASE_ANDROID_CONFIG"; exit 1; }
+          printf '%s' "$FIREBASE_ANDROID_CONFIG" > app/google-services.json
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
