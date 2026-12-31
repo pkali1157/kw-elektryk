@@ -1,0 +1,28 @@
+name: Publish tested KW Elektryk APK 1.3.1
+on:
+  push:
+    branches: ['distribution/apk-1.3.1']
+    paths: ['.github/workflows/publish-apk-131.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify and extract the original build
+        run: |
+          set -euo pipefail
+          gh api repos/"$GH_REPO"/actions/artifacts/18344304727/zip > original.zip
+          echo '920676b7a377dc2cb24d5e83a4e2d34859cf6bc6ea468378a08d23b64b660b17  original.zip' | sha256sum -c
+          unzip -p original.zip app-debug.apk > KW-Elektryk-1.3.1.apk
+          test -s KW-Elektryk-1.3.1.apk
+      - name: Publish standalone APK
+        run: |
+          gh release create v1.3.1 KW-Elektryk-1.3.1.apk \
+            --target b41ae6894be3518000c69369f1e4c009a2aca9d8 \
+            --title 'KW Elektryk 1.3.1 (Android)' \
+            --notes 'Android APK from the original build, with Firebase push notifications.'
