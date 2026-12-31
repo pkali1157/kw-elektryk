@@ -30,6 +30,8 @@ public class MainActivity extends FragmentActivity {
             | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
+    private Uri cameraOutput;
+    private java.io.File cameraFile;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -70,8 +72,37 @@ public class MainActivity extends FragmentActivity {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                try { startActivityForResult(params.createIntent(), FILE_CHOOSER); }
-                catch (Exception error) { fileCallback = null; Toast.makeText(MainActivity.this, "Nie można otworzyć aparatu lub galerii.", Toast.LENGTH_LONG).show(); return false; }
+                cameraOutput = null;
+                cameraFile = null;
+                try {
+                    if (params.isCaptureEnabled()) {
+                        java.io.File folder = new java.io.File(getCacheDir(), "camera");
+                        if (!folder.mkdirs() && !folder.isDirectory()) throw new java.io.IOException();
+                        // Old images can be removed after the WebView has finished reading them.
+                        java.io.File[] files = folder.listFiles();
+                        if (files != null) for (java.io.File file : files) {
+                            if (System.currentTimeMillis() - file.lastModified() > 86400000L) file.delete();
+                        }
+                        cameraFile = java.io.File.createTempFile("photo-", ".jpg", folder);
+                        cameraOutput = androidx.core.content.FileProvider.getUriForFile(
+                                MainActivity.this, getPackageName() + ".camera", cameraFile);
+                        Intent capture = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, cameraOutput)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                        capture.setClipData(android.content.ClipData.newRawUri("Zdjęcie", cameraOutput));
+                        startActivityForResult(capture, FILE_CHOOSER);
+                    } else {
+                        startActivityForResult(params.createIntent(), FILE_CHOOSER);
+                    }
+                } catch (Exception error) {
+                    if (cameraFile != null) cameraFile.delete();
+                    cameraFile = null;
+                    cameraOutput = null;
+                    fileCallback = null;
+                    callback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, params.isCaptureEnabled()
+                            ? "Nie można uruchomić aparatu." : "Nie można otworzyć galerii.", Toast.LENGTH_LONG).show();
+                }
                 return true;
             }
         });
@@ -166,7 +197,15 @@ public class MainActivity extends FragmentActivity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == FILE_CHOOSER && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            if (cameraOutput != null) {
+                boolean captured = resultCode == RESULT_OK && cameraFile != null && cameraFile.length() > 0;
+                fileCallback.onReceiveValue(captured ? new Uri[]{cameraOutput} : null);
+                if (!captured && cameraFile != null) cameraFile.delete();
+                cameraFile = null;
+                cameraOutput = null;
+            } else {
+                fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            }
             fileCallback = null;
         }
     }
