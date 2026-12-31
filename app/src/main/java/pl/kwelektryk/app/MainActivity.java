@@ -114,6 +114,18 @@ public class MainActivity extends FragmentActivity {
     }
 
     private class NativeBridge {
+        @JavascriptInterface public void requestPushToken() {
+            runOnUiThread(() -> {
+                if (!trustedPage() || (android.os.Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                                != android.content.pm.PackageManager.PERMISSION_GRANTED)) return;
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
+                    .addOnSuccessListener(MainActivity.this, token -> {
+                        if (trustedPage()) webView.evaluateJavascript(
+                            "window.kwNativePushToken?.(" + org.json.JSONObject.quote(token) + ")", null);
+                    });
+            });
+        }
         @JavascriptInterface public boolean isAvailable() {
             return BiometricManager.from(MainActivity.this).canAuthenticate(AUTHENTICATORS)
                     == BiometricManager.BIOMETRIC_SUCCESS;
@@ -141,6 +153,14 @@ public class MainActivity extends FragmentActivity {
                 else showBiometricPrompt(action);
             });
         }
+    }
+
+    private boolean trustedPage() {
+        if (webView.getUrl() == null) return false;
+        Uri actual = Uri.parse(webView.getUrl());
+        Uri expected = Uri.parse(APP_URL);
+        return "https".equals(actual.getScheme()) && expected.getHost().equals(actual.getHost())
+                && (actual.getPort() == -1 || actual.getPort() == 443);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
